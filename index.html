@@ -31,6 +31,7 @@ canvas{width:100%;height:auto;border-radius:14px;margin-top:12px}
 video{width:100%;max-height:500px;margin-top:14px;border-radius:14px}
 .offer-price{font-size:30px;color:#32dce7}
 .version{font-size:12px;color:#aeb2c8}
+.check{display:flex;gap:10px;align-items:flex-start;line-height:1.5}.check input{width:22px;height:22px;flex:0 0 22px;margin:0}a{color:#40e0e7}#review-result{line-height:1.5;margin:14px 0}
 [hidden]{display:none!important}
 @media(max-width:500px){.row{grid-template-columns:1fr}}
 </style>
@@ -107,6 +108,22 @@ video{width:100%;max-height:500px;margin-top:14px;border-radius:14px}
       <p id="offer-status" class="status" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="panel" aria-labelledby="review-title">
+      <h2 id="review-title">Revisão antes de publicar</h2>
+      <p class="small">Triagem de texto e conferência manual. Não analisa a foto, não verifica o destino do link nem garante aprovação pelas plataformas.</p>
+      <button type="button" id="review" class="secondary">Verificar divulgação</button>
+      <div id="review-result" role="status" aria-live="polite"></div>
+      <label class="check"><input type="checkbox" id="rights"> Tenho autorização para usar a imagem e ela representa o produto.</label>
+      <label class="check"><input type="checkbox" id="accuracy"> Conferi o produto, preço, disponibilidade e as afirmações na loja.</label>
+      <label class="check"><input type="checkbox" id="rules"> Conferi se o produto e a forma de divulgação são permitidos no canal escolhido.</label>
+      <label class="check" id="disclosure-label" hidden><input type="checkbox" id="disclosure"> Vou ativar “Divulgar conteúdo comercial” no TikTok antes de publicar.</label>
+      <p class="small">Foto com texto não é examinada. O vídeo atual usa uma imagem estática: confira também as exigências de originalidade e qualidade do destino, especialmente Shopee Vídeo e TikTok Shop.</p>
+      <p class="small">Orientações consultadas em 30/11/2026:
+        <a href="https://support.tiktok.com/pt_BR/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service" target="_blank" rel="noopener noreferrer">TikTok: divulgação comercial</a> ·
+        <a href="https://help.shopee.com.br/portal/10/article/196794" target="_blank" rel="noopener noreferrer">Shopee: identificação publicitária</a>.
+        Regras podem mudar. #publi não substitui as ferramentas oficiais do canal.</p>
+    </section>
+
     <label for="photo">Foto do produto</label>
     <input id="photo" type="file" accept="image/*">
 
@@ -135,7 +152,7 @@ video{width:100%;max-height:500px;margin-top:14px;border-radius:14px}
     <textarea id="manual-copy" readonly></textarea>
   </section>
 
-  <p class="version">BIL AUTOTIK • versão 2.1 • Ofertas públicas</p>
+  <p class="version">BIL AUTOTIK • versão 2.2 • Revisão de divulgação</p>
 </div>
 
 </main>
@@ -150,7 +167,58 @@ let downloadUrl = null;
 let photoUrl = null;
 let videoBlob = null;
 
-const fields = ['affiliate','name','price','call','photo','channel'];
+const fields = ['affiliate','name','price','call','photo','channel','rights','accuracy','rules','disclosure','review'];
+function reviewIssues() {
+  const text = [$('name').value, $('price').value, $('call').value].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const issues = [];
+  if (!valid($('affiliate').value.trim())) issues.push('Informe um link HTTPS válido. O Bil não verifica se ele é um link oficial de afiliado.');
+  if (!$('name').value.trim()) issues.push('Informe o nome do produto.');
+  if (/(cura|curar|milagre|emagrec|perca.*kg|resultado garantido|100% garantido|renda garantida|sem risco)/.test(text)) issues.push('Revise promessas de saúde, emagrecimento, renda ou resultado garantido. Remova afirmações enganosas ou sem comprovação.');
+  if (/(menor preco|mais barato|so hoje|ultima.*unidade|gratis|gratuito|frete gratis)/.test(text)) issues.push('Confira alegações de menor preço, urgência ou gratuidade. Use apenas condições verdadeiras, comprováveis e atuais.');
+  if (/(replica|falsific|arma|municao|cigarro|vape|aposta|cassino|medicamento)/.test(text)) issues.push('Possível categoria restrita: consulte as regras específicas da plataforma antes de divulgar.');
+  return issues;
+}
+function reviewDisclosure() {
+  $('disclosure-label').hidden = $('channel').value !== 'tiktok';
+  const issues = reviewIssues();
+  const missing = ['rights','accuracy','rules'].filter(id => !$(id).checked);
+  if ($('channel').value === 'tiktok' && !$('disclosure').checked) missing.push('disclosure');
+  const out = $('review-result');
+  out.replaceChildren();
+  const p = document.createElement('p');
+  p.textContent = issues.length ? 'Atenção: revise os pontos abaixo.' : 'Nenhum alerta automático de texto encontrado. Isso não significa aprovação.';
+  out.append(p);
+  for (const issue of issues) {
+    const item = document.createElement('p');
+    item.textContent = '• ' + issue;
+    out.append(item);
+  }
+  if (missing.length) {
+    const item = document.createElement('p');
+    item.textContent = 'Complete as confirmações acima antes de gerar ou compartilhar.';
+    out.append(item);
+  }
+  return issues.length === 0 && missing.length === 0;
+}
+function requireReview() {
+  if (reviewDisclosure()) return true;
+  message('Revise a divulgação e complete as confirmações antes de continuar.');
+  $('review-title').scrollIntoView({behavior:'smooth',block:'center'});
+  return false;
+}
+$('review').onclick = reviewDisclosure;
+for (const id of ['rights','accuracy','rules','disclosure']) $(id).addEventListener('change',reviewDisclosure);
+for (const id of ['affiliate','name','price','call','photo','channel']) {
+  $(id).addEventListener(id === 'photo' || id === 'channel' ? 'change' : 'input', () => {
+    for (const check of ['rights','accuracy','rules','disclosure']) $(check).checked = false;
+    reviewDisclosure();
+    $('dl').style.display = 'none';
+    $('video-share').hidden = true;
+    $('video-result').hidden = true;
+    videoBlob = null;
+    $('offer-result').hidden = true;
+  });
+}
 
 function valid(u) {
   try {
@@ -196,7 +264,10 @@ function draw() {
 
   x.fillStyle = '#32dce7';
   x.font = 'bold 42px Arial';
-  x.fillText('BIL AUTOTIK',48,80);
+  x.fillText('BIL AUTOTIK',48,65);
+  x.font = 'bold 25px Arial';
+  x.fillStyle = 'white';
+  x.fillText('PUBLICIDADE • LINK DE AFILIADO',48,105);
 
   x.fillStyle = 'white';
   x.font = 'bold 48px Arial';
@@ -359,6 +430,7 @@ $('channel').onchange = channelHelp;
 
 $('offer-generate').onclick = () => {
   try {
+    if (!requireReview()) { offerMessage('Complete a revisão antes de gerar a oferta.'); return; }
     const url = offerLink();
     $('offer-url').value = url;
     $('offer-open').href = url;
@@ -404,6 +476,7 @@ $('offer-share').onclick = async () => {
 
 $('copy').onclick = async () => {
   try {
+    if (!requireReview()) return;
     const data = affiliateData();
     const text = [
       'Publicidade • Link de afiliado',
@@ -496,6 +569,7 @@ window.addEventListener('hashchange', showOffer);
 
 $('generate').onclick = () => {
   if (recording) return;
+  if (!requireReview()) return;
 
   if (!valid($('affiliate').value.trim())) {
     message('Cole um link válido começando com https://.');
@@ -646,6 +720,7 @@ $('generate').onclick = () => {
 };
 
 channelHelp();
+reviewDisclosure();
 showOffer();
 draw();
 </script>
