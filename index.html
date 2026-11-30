@@ -130,6 +130,28 @@ video{width:100%;max-height:500px;margin-top:14px;border-radius:14px}
     <p class="small">O vídeo é criado no navegador do celular. A exportação é MP4 com vídeo H.264. É necessário um navegador com suporte à gravação nesse formato. O vídeo tem 8 segundos e não inclui áudio. Endereços dentro do vídeo são apenas texto. No Instagram, coloque o link da oferta ou da sua vitrine em Editar perfil → Links. A página da oferta não libera links no TikTok: seu perfil precisa ter esse recurso. No WhatsApp, envie o link junto com o vídeo.</p>
   </section>
 
+
+  <section class="panel" aria-labelledby="review-title">
+    <h2 id="review-title">Revisar antes de publicar</h2>
+    <p class="small">Revisão básica do texto e conferência manual. Não analisa a imagem, não acessa sua conta e não garante aprovação nem impede punições.</p>
+    <label for="review-platform">Plataforma da publicação</label>
+    <select id="review-platform"><option value="shopee">Shopee Video</option><option value="tiktok">TikTok</option></select>
+    <label for="review-caption">Legenda adicional para revisar (opcional)</label>
+    <textarea id="review-caption" maxlength="3000" placeholder="Cole a legenda que pretende publicar"></textarea>
+    <p class="small">Confirme somente o que você já conferiu:</p>
+    <label><input class="review-check" type="checkbox" style="width:auto"> O produto mostrado corresponde exatamente ao anúncio vinculado.</label>
+    <label><input class="review-check" type="checkbox" style="width:auto"> Tenho direito de usar as imagens e qualquer áudio que adicionarei.</label>
+    <label><input class="review-check" type="checkbox" style="width:auto"> Conferi preço, condições, disponibilidade e alegações no anúncio.</label>
+    <label><input class="review-check" type="checkbox" style="width:auto"> Conferi se a categoria do produto pode ser divulgada nesta plataforma.</label>
+    <button type="button" id="review-run" class="secondary">Revisar conteúdo</button>
+    <div id="review-result" role="status" aria-live="polite"></div>
+    <p class="small">Referências oficiais — consulte as regras atuais antes de publicar:
+      <a class="download" href="https://help.shopee.com.br/portal/10/article/165433" target="_blank" rel="noopener noreferrer">Diretrizes Shopee Video</a> ·
+      <a class="download" href="https://help.shopee.com.br/portal/10/article/224501" target="_blank" rel="noopener noreferrer">Originalidade Shopee</a> ·
+      <a class="download" href="https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service" target="_blank" rel="noopener noreferrer">Publicidade no TikTok</a>
+    </p>
+  </section>
+
   <section id="manual-copy-box" class="panel" hidden>
     <label for="manual-copy">Texto para copiar</label>
     <textarea id="manual-copy" readonly></textarea>
@@ -644,6 +666,46 @@ $('generate').onclick = () => {
     fail();
   }
 };
+
+
+function reviewContent() {
+  const text = ['name','price','call','review-caption'].map(id => $(id).value).join(' ')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const findings = [];
+  if (!$('name').value.trim()) findings.push('Preencha o nome do produto para revisar o texto.');
+  if (!valid($('affiliate').value.trim())) findings.push('Confira o link de afiliado: use um endereço HTTPS válido e teste o destino.');
+  if (/cura|emagre|milagre|garantid|sem risco|100%|renda certa/.test(text))
+    findings.push('Revise possíveis promessas absolutas, de saúde ou de resultado. Não publique alegações sem comprovação.');
+  if (/menor preco|mais barato|so hoje|ultima[s]? unidade|gratis|gratuito/.test(text))
+    findings.push('Confira e comprove comparações de preço, urgência e condições de gratuidade antes de usar essas expressões.');
+  const pending = [...document.querySelectorAll('.review-check')].filter(el => !el.checked).length;
+  if (pending) findings.push(pending + ' confirmação(ões) manual(is) ainda pendente(s).');
+  findings.push('O gerador atual exporta uma foto parada por 8 segundos, sem áudio. Este formato merece revisão de originalidade: acrescente demonstração, explicação ou contribuição própria antes de publicar. O Bil não verifica originalidade.');
+  if ($('review-platform').value === 'shopee') {
+    findings.push('Shopee Video: vincule o produto correspondente dentro da Shopee. Não use a chamada de link externo deste gerador; adapte o vídeo para o produto vinculado.');
+    findings.push('Confira manualmente marcas de outras plataformas, conteúdo repetido e direitos de terceiros na imagem.');
+  } else {
+    findings.push('TikTok: ative a identificação de conteúdo comercial no aplicativo ao divulgar produto como afiliado. A palavra Publicidade na legenda não substitui essa configuração.');
+    findings.push('Só use a chamada de link no perfil se esse link estiver disponível e funcionando na sua conta. Para TikTok Shop, confira também as políticas específicas da loja.');
+  }
+  const result = $('review-result');
+  result.replaceChildren();
+  const heading = document.createElement('p');
+  heading.textContent = 'Pontos para revisar — isto não é uma aprovação da plataforma.';
+  result.append(heading);
+  const list = document.createElement('ul');
+  findings.forEach(item => { const li = document.createElement('li'); li.textContent = item; list.append(li); });
+  result.append(list);
+}
+$('review-run').onclick = reviewContent;
+for (const id of ['name','price','call','affiliate','review-caption','review-platform']) {
+  $(id).addEventListener('input', () => {
+    $('review-result').textContent = 'Conteúdo alterado. Toque em Revisar conteúdo para atualizar.';
+  });
+}
+document.querySelectorAll('.review-check').forEach(el => el.addEventListener('change', () => {
+  $('review-result').textContent = 'Conferência alterada. Toque em Revisar conteúdo para atualizar.';
+}));
 
 channelHelp();
 showOffer();
