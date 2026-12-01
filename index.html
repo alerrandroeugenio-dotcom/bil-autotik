@@ -62,6 +62,18 @@ a{color:#40e0e7}
   <div class="lead">Prepare seu vídeo.<br><span class="cyan">Compartilhe sua oferta.</span></div>
   <p class="muted">Monte um vídeo vertical de divulgação para TikTok, Reels e Shorts.</p>
 
+
+  <section class="panel" aria-labelledby="batch-title">
+    <h2 id="batch-title">Até 10 produtos</h2>
+    <label for="batch-links">Links de afiliado — um por linha</label>
+    <textarea id="batch-links" maxlength="30100" placeholder="https://...&#10;https://..."></textarea>
+    <button type="button" id="batch-add">Adicionar à lista</button>
+    <label for="batch-product">Produto em edição</label>
+    <select id="batch-product"><option value="">Selecione após adicionar os links</option></select>
+    <p id="batch-status" class="small" role="status" aria-live="polite"></p>
+    <p class="small">Preencha nome, preço, fotos e áudio de cada produto. Os links não importam esses dados automaticamente. A lista fica nesta sessão: baixe cada vídeo antes de trocar de produto e copie os links das ofertas antes de fechar ou atualizar a página.</p>
+  </section>
+
   <section class="panel">
     <h2>Gerador de vídeo de afiliado</h2>
     <p class="muted">Cole o link que você já criou no programa de afiliados. Selecione suas fotos, escolha ou grave um áudio e gere o vídeo.</p>
@@ -154,7 +166,7 @@ a{color:#40e0e7}
     <textarea id="manual-copy" readonly></textarea>
   </section>
 
-  <p class="version">BIL AUTOTIK • versão 2.3.1 • Vídeo com fotos e áudio</p>
+  <p class="version">BIL AUTOTIK • versão 2.4 • Vídeo com fotos e áudio</p>
 </div>
 
 </main>
@@ -166,6 +178,7 @@ const x = c.getContext('2d');
 let image = null;
 let photos = [];
 let audioBuffer = null;
+let selectedAudioBlob = null;
 let audioContext = null;
 let audioPreviewUrl = null;
 let voiceRecorder = null;
@@ -180,7 +193,7 @@ let downloadUrl = null;
 let photoUrl = null;
 let videoBlob = null;
 
-const fields = ['affiliate','name','price','call','photo','channel','slide-seconds','audio-file','audio-volume','audio-remove','voice-start'];
+const fields = ['affiliate','name','price','call','photo','channel','slide-seconds','audio-file','audio-volume','audio-remove','voice-start','batch-links','batch-add','batch-product'];
 for (const id of ['affiliate','name','price','call','photo','channel']) {
   $(id).addEventListener(id === 'photo' || id === 'channel' ? 'change' : 'input', () => {
     $('dl').style.display = 'none';
@@ -362,6 +375,7 @@ async function setAudio(blob) {
   audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
   const buffer = await audioContext.decodeAudioData(await blob.arrayBuffer());
   audioBuffer = buffer;
+  selectedAudioBlob = blob;
   if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
   audioPreviewUrl = URL.createObjectURL(blob);
   $('audio-preview').src = audioPreviewUrl;
@@ -379,6 +393,7 @@ $('audio-file').onchange = async e => {
 $('audio-volume').oninput = () => { $('audio-preview').volume = Number($('audio-volume').value); };
 $('audio-remove').onclick = () => {
   audioBuffer = null;
+  selectedAudioBlob = null;
   $('audio-preview').pause();
   $('audio-preview').removeAttribute('src');
   $('audio-preview').hidden = true;
@@ -799,6 +814,94 @@ $('generate').onclick = async () => {
   }
 };
 
+
+
+let batchProducts = [];
+let activeProduct = -1;
+const productFields = ['affiliate','name','price','call','channel','slide-seconds','audio-volume'];
+function stashProduct() {
+  if (activeProduct < 0) return;
+  batchProducts[activeProduct] = {
+    values: Object.fromEntries(productFields.map(id=>[id,$(id).value])),
+    photos: [...photos], audioBuffer, audioBlob: selectedAudioBlob
+  };
+}
+function refreshProductOptions() {
+  $('batch-product').replaceChildren();
+  batchProducts.forEach((product,index)=>{
+    const option = document.createElement('option');
+    option.value = String(index);
+    option.textContent = (index+1) + '. ' + (product.values.name || product.values.affiliate);
+    $('batch-product').append(option);
+  });
+  $('batch-product').value = String(activeProduct);
+}
+function selectProduct(index) {
+  if (recording || voiceBusy || mediaBusy) {
+    $('batch-product').value = String(activeProduct); return;
+  }
+  stashProduct();
+  activeProduct = index;
+  const product = batchProducts[index];
+  productFields.forEach(id=>$(id).value = product.values[id]);
+  photos = [...product.photos]; image = photos[0]?.image || null; frameSeconds = 0;
+  audioBuffer = product.audioBuffer; selectedAudioBlob = product.audioBlob;
+  $('audio-preview').pause(); $('audio-preview').removeAttribute('src');
+  if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+  audioPreviewUrl = null;
+  if (selectedAudioBlob) {
+    audioPreviewUrl = URL.createObjectURL(selectedAudioBlob);
+    $('audio-preview').src = audioPreviewUrl;
+    $('audio-preview').volume = Number($('audio-volume').value);
+  }
+  $('audio-preview').hidden = !selectedAudioBlob;
+  $('audio-status').textContent = audioBuffer ? 'Áudio deste produto: ' + Math.round(audioBuffer.duration) + ' segundos.' : 'Sem áudio selecionado.';
+  $('photo').value = ''; $('audio-file').value = '';
+  $('video-result').pause(); $('video-result').removeAttribute('src'); $('video-result').hidden = true;
+  videoBlob = null; if (downloadUrl) URL.revokeObjectURL(downloadUrl); downloadUrl = null;
+  $('dl').style.display = 'none'; $('video-share').hidden = true;
+  $('offer-result').hidden = true; $('offer-url').value = ''; $('offer-open').removeAttribute('href');
+  offerMessage('');
+  $('manual-copy-box').hidden = true;
+  renderPhotos(); channelHelp(); refreshProductOptions();
+  $('batch-status').textContent = 'Editando produto ' + (index+1) + ' de ' + batchProducts.length + '.';
+  message('Prepare este produto e gere seu vídeo e link de oferta.');
+}
+function parseBatchLinks(text, existing) {
+  const urls = [...new Set(text.split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
+  if (!urls.length) throw Error('Cole pelo menos um link, um por linha.');
+  if (urls.some(url=>!valid(url))) throw Error('Há um link inválido. Use links completos começando com https://, um por linha.');
+  const fresh = urls.filter(url=>!existing.includes(url));
+  if (existing.length + fresh.length > 10) throw Error('O limite é de 10 produtos. Nenhum link foi adicionado.');
+  return fresh;
+}
+$('batch-add').onclick = () => {
+  if (recording || voiceBusy || mediaBusy) return;
+  try {
+    stashProduct();
+    const fresh = parseBatchLinks($('batch-links').value,batchProducts.map(p=>p.values.affiliate));
+    if (!fresh.length) { $('batch-status').textContent = 'Esses links já estão na lista.'; return; }
+    // Preserve the current single-product draft when starting the list.
+    if (!batchProducts.length && valid($('affiliate').value.trim()) &&
+        fresh.includes($('affiliate').value.trim())) {
+      activeProduct = 0;
+      batchProducts.push({values:Object.fromEntries(productFields.map(id=>[id,$(id).value])),photos:[...photos],audioBuffer,audioBlob:selectedAudioBlob});
+    }
+    const firstNew = batchProducts.length;
+    fresh.filter(url=>!batchProducts.some(p=>p.values.affiliate===url)).forEach(url=>{
+      batchProducts.push({values:{affiliate:url,name:'',price:'',call:'Confira essa oferta!',channel:$('channel').value,'slide-seconds':'3','audio-volume':'0.8'},photos:[],audioBuffer:null,audioBlob:null});
+    });
+    $('batch-links').value = '';
+    selectProduct(Math.min(firstNew,batchProducts.length-1));
+  } catch(err) { $('batch-status').textContent = err.message; }
+};
+$('batch-product').onchange = () => {
+  const index = Number($('batch-product').value);
+  if (Number.isInteger(index) && index >= 0 && index < batchProducts.length) selectProduct(index);
+};
+for (const id of ['affiliate','name']) $(id).addEventListener('input',()=>{
+  if (activeProduct >= 0) { stashProduct(); refreshProductOptions(); }
+});
 
 channelHelp();
 showOffer();
