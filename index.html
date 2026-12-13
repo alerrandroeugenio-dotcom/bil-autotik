@@ -34,6 +34,21 @@ video{width:100%;max-height:500px;margin-top:14px;border-radius:14px}
 a{color:#40e0e7}
 [hidden]{display:none!important}
 @media(max-width:500px){.row{grid-template-columns:1fr}}
+main{padding:16px 12px 40px}
+#editor h1{font-size:22px;margin:0 4px}
+#editor .panel{padding:14px;margin:12px 0;border-radius:18px}
+#editor input,#editor select{padding:12px;margin:6px 0 8px;min-width:0}
+#editor label{margin-top:6px}
+.pick{position:relative;padding:14px;background:#15313e;color:#72eef3;text-align:center;border:1px dashed #44bfc8;border-radius:12px;margin-bottom:12px;font-weight:bold}
+.pick:focus-within{outline:2px solid white}
+#editor .pick input{position:absolute;inset:0;opacity:0;height:100%;margin:0;cursor:pointer}
+details{border-top:1px solid #34344e;overflow-wrap:anywhere}
+summary{cursor:pointer;padding:14px 0;color:#d4d8ef}
+#generate{margin:6px 0 12px}
+#status:empty,#voice-stop:disabled,#photo-list:empty{display:none}
+#dl{margin:0 0 14px;font-weight:bold}
+#video-share{margin-bottom:12px}
+canvas{max-width:320px;display:block;margin:10px auto}
 </style>
 </head>
 <body>
@@ -58,33 +73,25 @@ a{color:#40e0e7}
 
 <div id="editor">
   <h1>BIL AUTOTIK</h1>
-  <div class="pill">CENTRAL DE PRODUTOS</div>
-  <div class="lead">Prepare seu vídeo.<br><span class="cyan">Compartilhe sua oferta.</span></div>
-  <p class="muted">Monte um vídeo vertical de divulgação para TikTok, Reels e Shorts.</p>
-
-
-  <section class="panel" aria-labelledby="batch-title">
-    <h2 id="batch-title">Até 10 produtos</h2>
-    <label for="batch-links">Links de afiliado — um por linha</label>
-    <textarea id="batch-links" maxlength="30100" placeholder="https://...&#10;https://..."></textarea>
-    <button type="button" id="batch-add">Adicionar à lista</button>
-    <label for="batch-product">Produto em edição</label>
-    <select id="batch-product"><option value="">Selecione após adicionar os links</option></select>
-    <p id="batch-status" class="small" role="status" aria-live="polite"></p>
-    <p class="small">Preencha nome, preço, fotos e áudio de cada produto. Os links não importam esses dados automaticamente. A lista fica nesta sessão: baixe cada vídeo antes de trocar de produto e copie os links das ofertas antes de fechar ou atualizar a página.</p>
-  </section>
-
   <section class="panel">
-    <h2>Gerador de vídeo de afiliado</h2>
-    <p class="muted">Cole o link que você já criou no programa de afiliados. Selecione suas fotos, escolha ou grave um áudio e gere o vídeo.</p>
-
-    <label for="affiliate">Seu link de afiliado</label>
+<label for="affiliate">Seu link de afiliado</label>
     <input id="affiliate" type="url" placeholder="https://...">
 
     <label for="name">Nome do produto</label>
     <input maxlength="120" id="name" placeholder="Ex.: Barbeador Philips OneBlade">
 
-    <div class="row">
+    
+<label for="photo" class="pick">＋ Escolher fotos (até 10)<input id="photo" type="file" accept="image/*" multiple></label>
+<details id="order" hidden><summary id="count"></summary><div id="photo-list"></div></details>
+<label for="channel">Divulgar em</label>
+    <select id="channel">
+      <option value="instagram">Instagram — link no perfil</option>
+      <option value="whatsapp">WhatsApp — link na mensagem</option>
+      <option value="tiktok">TikTok — com link no perfil</option>
+    </select>
+    
+<details><summary>Preço, texto e duração</summary>
+<div class="row">
       <div>
         <label for="price">Preço (opcional)</label>
         <input maxlength="28" id="price" placeholder="R$ 199,90">
@@ -95,19 +102,39 @@ a{color:#40e0e7}
       </div>
     </div>
 
-    <label for="channel">Onde você vai divulgar?</label>
-    <select id="channel">
-      <option value="instagram">Instagram — link no perfil</option>
-      <option value="whatsapp">WhatsApp — link na mensagem</option>
-      <option value="tiktok">TikTok — somente se o perfil já tiver link clicável</option>
-    </select>
-    <p id="channel-help" class="small"></p>
+    
+<label for="slide-seconds">Segundos por foto</label>
+    <select id="slide-seconds"><option value="3">3 segundos</option><option value="5">5 segundos</option><option value="8">8 segundos</option></select>
+    
+<p id="channel-help" class="small"></p></details>
+<details><summary>Música ou voz (opcional)</summary>
+<label class="pick">Escolher áudio<input id="audio-file" type="file" accept="audio/*"></label>
+<button type="button" id="voice-start" class="secondary">Gravar minha voz</button>
+      <button type="button" id="voice-stop" class="secondary" disabled>Parar gravação</button>
+      <button type="button" id="audio-remove" class="secondary">Usar sem áudio</button>
+      <p id="audio-status" class="small" role="status">Sem áudio selecionado.</p>
+      <audio id="audio-preview" controls hidden style="width:100%"></audio>
+      <label for="audio-volume">Volume</label>
+      <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.8">
+      
+</details>
+<button id="generate">Gerar vídeo</button>
+<p id="status" class="status" role="status"></p>
+<a id="dl" class="download" style="display:none" download="bil-autotik-video.mp4">Baixar vídeo</a>
 
-    <section class="panel">
-      <h2>Link público da oferta</h2>
-      <p class="small">Crie uma página com nome, preço e botão para sua loja. Ela abre em outro celular, sem entrar no Bil. A foto escolhida abaixo é usada no vídeo.</p>
+    <video id="video-result" controls playsinline hidden></video>
+    <button type="button" id="video-share" class="secondary" hidden>Compartilhar vídeo</button>
 
-      <button type="button" id="offer-generate">Gerar link da oferta</button>
+    
+<details><summary>Ver prévia</summary>
+<button id="preview" class="secondary">Atualizar prévia</button>
+<canvas id="cv" width="720" height="1280" aria-label="Prévia vertical do vídeo"></canvas>
+
+    
+</details>
+<details><summary>Link de compra e legenda</summary>
+<p class="small">Envie o link separado do vídeo. Ele abre uma página com botão de compra.</p>
+<button type="button" id="offer-generate">Gerar link da oferta</button>
 
       <div id="offer-result" hidden>
         <label for="offer-url">Link para divulgar</label>
@@ -118,55 +145,28 @@ a{color:#40e0e7}
       </div>
 
       <p id="offer-status" class="status" role="status" aria-live="polite"></p>
-    </section>
+    
+<button type="button" id="copy" style="margin-top:16px">Copiar legenda e link</button>
 
-
-    <label for="photo">Foto do produto</label>
-    <input id="photo" type="file" accept="image/*" multiple>
-
-    <p class="small">Selecione até 10 fotos. Use as setas para organizar a sequência.</p>
-    <div id="photo-list"></div>
-    <label for="slide-seconds">Segundos por foto</label>
-    <select id="slide-seconds"><option value="3">3 segundos</option><option value="5">5 segundos</option><option value="8">8 segundos</option></select>
-    <section class="panel">
-      <h2>Áudio do vídeo</h2>
-      <label for="audio-file">Música ou áudio do celular</label>
-      <input id="audio-file" type="file" accept="audio/*">
-      <button type="button" id="voice-start" class="secondary">Gravar minha voz</button>
-      <button type="button" id="voice-stop" class="secondary" disabled>Parar gravação</button>
-      <button type="button" id="audio-remove" class="secondary">Usar sem áudio</button>
-      <p id="audio-status" class="small" role="status">Sem áudio selecionado.</p>
-      <audio id="audio-preview" controls hidden style="width:100%"></audio>
-      <label for="audio-volume">Volume</label>
-      <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.8">
-      <p class="small">Escolha um arquivo ou grave sua voz. Uma opção substitui a outra. O áudio começa junto com o vídeo e termina com ele; se for mais curto, o restante fica sem som. Use áudio autorizado.</p>
-    </section>
-    <div class="row">
-      <button type="button" id="preview">Atualizar prévia</button>
-      <button type="button" id="generate">Gerar vídeo</button>
-    </div>
-
-    <canvas id="cv" width="720" height="1280" aria-label="Prévia vertical do vídeo"></canvas>
-
-    <p id="status" class="status" role="status" aria-live="polite">Preencha o nome e o link de afiliado.</p>
-
-    <a id="dl" class="download" style="display:none" download="bil-autotik-video.mp4">Baixar vídeo</a>
-
-    <video id="video-result" controls playsinline hidden></video>
-    <button type="button" id="video-share" class="secondary" hidden>Compartilhar vídeo</button>
-
-    <button type="button" id="copy" style="margin-top:16px">Copiar legenda e link</button>
-
-    <p class="small">Publicidade: sinalize seu conteúdo como divulgação de afiliado. Confira preço e disponibilidade antes de publicar.</p>
-    <p class="small">O vídeo é criado no navegador do celular. A exportação é MP4 com vídeo H.264. É necessário um navegador com suporte à gravação nesse formato. O vídeo usa várias fotos, com duração ajustável e áudio opcional. Endereços dentro do vídeo são apenas texto. No Instagram, coloque o link da oferta ou da sua vitrine em Editar perfil → Links. A página da oferta não libera links no TikTok: seu perfil precisa ter esse recurso. No WhatsApp, envie o link junto com o vídeo.</p>
-  </section>
-
-  <section id="manual-copy-box" class="panel" hidden>
+    
+</details>
+<details><summary>Vários produtos (até 10)</summary>
+<label for="batch-links">Links de afiliado — um por linha</label>
+    <textarea id="batch-links" maxlength="30100" placeholder="https://...&#10;https://..."></textarea>
+    <button type="button" id="batch-add">Adicionar à lista</button>
+    <label for="batch-product">Produto em edição</label>
+    <select id="batch-product"><option value="">Selecione após adicionar os links</option></select>
+    <p id="batch-status" class="small" role="status" aria-live="polite"></p>
+    
+<p class="small">Baixe o vídeo antes de trocar de produto. A lista é apagada ao atualizar ou fechar.</p></details>
+<p class="small">Identifique a publicidade e use áudio autorizado.</p>
+</section>
+<section id="manual-copy-box" class="panel" hidden>
     <label for="manual-copy">Texto para copiar</label>
     <textarea id="manual-copy" readonly></textarea>
   </section>
 
-  <p class="version">BIL AUTOTIK • versão 2.4 • Vídeo com fotos e áudio</p>
+
 </div>
 
 </main>
@@ -318,6 +318,8 @@ function offerMessage(t) {
 }
 
 function renderPhotos() {
+  $('order').hidden = !photos.length;
+  $('count').textContent = photos.length + (photos.length === 1 ? ' foto · editar' : ' fotos · organizar');
   $('photo-list').replaceChildren();
   photos.forEach((photo, index) => {
     const row = document.createElement('div');
