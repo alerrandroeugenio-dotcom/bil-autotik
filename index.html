@@ -86,6 +86,7 @@ canvas{max-width:320px;display:block;margin:10px auto}
 <label for="channel">Divulgar em</label>
     <select id="channel">
       <option value="instagram">Instagram — link no perfil</option>
+      <option value="facebook">Facebook — foto clicável da loja</option>
       <option value="whatsapp">WhatsApp — link na mensagem</option>
       <option value="tiktok">TikTok — com link no perfil</option>
     </select>
@@ -118,6 +119,10 @@ canvas{max-width:320px;display:block;margin:10px auto}
       <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.8">
       
 </details>
+<button type="button" id="facebook-post" class="secondary">Postar no Facebook</button>
+<p class="small">Compartilha seu link de afiliado. O Facebook tenta mostrar a foto da loja como prévia clicável. Confira antes de publicar: alguns links não mostram imagem. As fotos escolhidas aqui são usadas no vídeo.</p>
+<a id="facebook-fallback" class="download" target="_blank" rel="noopener noreferrer" hidden>Abrir Facebook</a>
+<p id="facebook-status" class="status" role="status" aria-live="polite"></p>
 <button id="generate">Gerar vídeo</button>
 <p id="status" class="status" role="status"></p>
 <a id="dl" class="download" style="display:none" download="bil-autotik-video.mp4">Baixar vídeo</a>
@@ -201,6 +206,9 @@ for (const id of ['affiliate','name','price','call','photo','channel']) {
     $('video-result').hidden = true;
     videoBlob = null;
     $('offer-result').hidden = true;
+    $('facebook-fallback').hidden = true;
+    $('facebook-fallback').removeAttribute('href');
+    $('facebook-status').textContent = '';
   });
 }
 
@@ -289,7 +297,7 @@ function draw() {
 
   x.fillStyle = '#d5d8e8';
   x.font = '18px Arial';
-  const destination = $('channel').value === 'whatsapp'
+  const destination = ['whatsapp','facebook'].includes($('channel').value)
     ? 'Abra o link enviado com este vídeo'
     : 'Confira no link do meu perfil';
 
@@ -304,6 +312,7 @@ function draw() {
 function lock(on) {
   recording = on;
   fields.forEach(id => $(id).disabled = on);
+  $('facebook-post').disabled = on;
   $('generate').disabled = on;
   $('preview').disabled = on;
   renderPhotos();
@@ -498,11 +507,36 @@ function channelHelp() {
       ? 'Atenção: o Bil não libera o campo de site do TikTok. Só use “link no perfil” se as pessoas já conseguem tocar nesse link.'
       : $('channel').value === 'instagram'
         ? 'Coloque sua vitrine ou a oferta em Editar perfil → Links. O vídeo orienta a pessoa a abrir seu perfil.'
-        : 'Envie o vídeo e o link da oferta na mesma conversa.';
+        : $('channel').value === 'facebook'
+          ? 'Use Postar no Facebook para abrir seu link de afiliado com a prévia da loja. Confira a foto e confirme a publicação no Facebook.'
+          : 'Envie o vídeo e o link da oferta na mesma conversa.';
   draw();
 }
 
 $('channel').onchange = channelHelp;
+
+$('facebook-post').onclick = () => {
+  if (recording || voiceBusy || mediaBusy) {
+    $('facebook-status').textContent = 'Aguarde terminar a gravação ou o carregamento.';
+    return;
+  }
+  try {
+    const data = affiliateData();
+    const share = new URL('https://www.facebook.com/sharer/sharer.php');
+    share.searchParams.set('u', data.url);
+    const opened = window.open(share.href, '_blank');
+    if (opened) opened.opener = null;
+    $('facebook-status').textContent = opened
+      ? 'Facebook aberto. Confira a prévia, identifique como publicidade/link de afiliado e confirme a publicação.'
+      : 'O navegador bloqueou a janela. Use Abrir Facebook abaixo.';
+    $('facebook-fallback').href = share.href;
+    $('facebook-fallback').hidden = false;
+  } catch (err) {
+    $('facebook-status').textContent = err.message;
+    $('facebook-fallback').hidden = true;
+    $('facebook-fallback').removeAttribute('href');
+  }
+};
 
 $('offer-generate').onclick = () => {
   try {
@@ -557,7 +591,9 @@ $('copy').onclick = async () => {
       data.name,
       data.price,
       data.call,
-      $('channel').value === 'whatsapp'
+      $('channel').value === 'facebook'
+        ? data.url
+        : $('channel').value === 'whatsapp'
         ? offerLink()
         : 'Confira no link do meu perfil.'
     ].filter(Boolean).join('\n');
@@ -864,6 +900,9 @@ function selectProduct(index) {
   $('dl').style.display = 'none'; $('video-share').hidden = true;
   $('offer-result').hidden = true; $('offer-url').value = ''; $('offer-open').removeAttribute('href');
   offerMessage('');
+  $('facebook-fallback').hidden = true;
+  $('facebook-fallback').removeAttribute('href');
+  $('facebook-status').textContent = '';
   $('manual-copy-box').hidden = true;
   renderPhotos(); channelHelp(); refreshProductOptions();
   $('batch-status').textContent = 'Editando produto ' + (index+1) + ' de ' + batchProducts.length + '.';
